@@ -1,0 +1,161 @@
+﻿<Window x:Class="HdrSwitcher.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        xmlns:local="clr-namespace:HdrSwitcher"
+        mc:Ignorable="d"
+        Title="HDR Switcher" Height="800" Width="1000">
+
+    <Grid Margin="12">
+        <Grid.LayoutTransform>
+            <ScaleTransform ScaleX="1.3" ScaleY="1.3" />
+        </Grid.LayoutTransform>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="3*" />
+            <ColumnDefinition Width="2*" />
+        </Grid.ColumnDefinitions>
+
+        <!-- 좌측: 리스트(상단 버튼 포함) -->
+        <Grid Grid.Column="0" Margin="0,0,12,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <!-- 상단: 모두 선택 / 모두 해제 버튼 -->
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,6" HorizontalAlignment="Right">
+                <Button Content="모두 선택" Margin="0,0,6,0" Click="SelectAllLeft_Click" />
+                <Button Content="모두 해제" Click="DeselectAllLeft_Click" />
+            </StackPanel>
+
+            <!-- 리스트뷰 -->
+            <ListView x:Name="DisplayList" Grid.Row="1" SelectionMode="Extended"
+                      SelectionChanged="DisplayList_SelectionChanged">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="IsEnabled" Value="{Binding AdvancedColorSupported}" />
+                        <Setter Property="Opacity" Value="1" />
+                        <Setter Property="Focusable" Value="False" />
+                        <EventSetter Event="PreviewMouseDown" Handler="ListViewItem_PreviewMouseDown" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding AdvancedColorSupported}" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
+                                <Setter Property="ToolTip" Value="이 디스플레이는 HDR을 지원하지 않습니다." />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.View>
+                    <GridView>
+                        <GridView.ColumnHeaderContainerStyle>
+                            <Style TargetType="GridViewColumnHeader">
+                                <Style.Triggers>
+                                    <!-- '선택/해제' 헤더는 사용자 리사이즈를 비활성화하여 너비를 고정 -->
+                                    <Trigger Property="Content" Value="선택/해제">
+                                        <Setter Property="IsHitTestVisible" Value="False" />
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </GridView.ColumnHeaderContainerStyle>
+                        <!-- ▼ 행별 토글: 해제/선택 두 상태 -->
+                        <GridViewColumn Header="선택/해제" Width="85">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <ToggleButton
+                                        IsChecked="{Binding IsMarked, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                        Width="68" Height="24">
+                                        <ToggleButton.Style>
+                                            <Style TargetType="ToggleButton">
+                                                <Setter Property="Content" Value="선택" />
+                                                <Style.Triggers>
+                                                    <Trigger Property="IsChecked" Value="True">
+                                                        <Setter Property="Content" Value="해제" />
+                                                    </Trigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </ToggleButton.Style>
+                                    </ToggleButton>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+
+                        <!-- 기존 컬럼들 -->
+                        <GridViewColumn Header="모니터" Width="250" DisplayMemberBinding="{Binding Name}" />
+                        <GridViewColumn Header="HDR 지원" Width="100">
+                            <GridViewColumn.CellTemplate>
+                                <DataTemplate>
+                                    <TextBlock HorizontalAlignment="Center">
+                                        <TextBlock.Style>
+                                            <Style TargetType="TextBlock">
+                                                <Setter Property="Text" Value="X" />
+                                                <Style.Triggers>
+                                                    <DataTrigger Binding="{Binding AdvancedColorSupported}"
+                                                                 Value="True">
+                                                        <Setter Property="Text" Value="O" />
+                                                    </DataTrigger>
+                                                </Style.Triggers>
+                                            </Style>
+                                        </TextBlock.Style>
+                                    </TextBlock>
+                                </DataTemplate>
+                            </GridViewColumn.CellTemplate>
+                        </GridViewColumn>
+                    </GridView>
+                </ListView.View>
+            </ListView>
+        </Grid>
+
+        <!-- 우측: 선택 요약 + 상태 변경 목록 + 버튼들 -->
+        <StackPanel Grid.Column="1" VerticalAlignment="Top">
+
+            <!-- 상태 변경 목록(선택된 항목별 1행씩) -->
+            <TextBlock Text="변경할 HDR 상태" FontWeight="SemiBold" Margin="0,0,0,6" />
+            <Border BorderBrush="#DDD" BorderThickness="1" CornerRadius="6" Padding="8" Margin="0,0,0,10" Height="280">
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="PendingList">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Grid Margin="0,0,0,8">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="120" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <!-- 항목 이름 -->
+                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis" />
+
+                                    <!-- 행별 토글: 켜기/끄기 (보류 상태만 바꿈) -->
+                                    <CheckBox Grid.Column="1"
+                                              IsChecked="{Binding PendingEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              Content="HDR 켜기"
+                                              HorizontalAlignment="Right"
+                                              VerticalAlignment="Center"
+                                              IsEnabled="{Binding Supported}">
+                                        <CheckBox.ToolTip>
+                                            <TextBlock Text="HDR 미지원 디스플레이는 변경할 수 없습니다." />
+                                        </CheckBox.ToolTip>
+                                    </CheckBox>
+                                </Grid>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </ScrollViewer>
+            </Border>
+
+            <!-- 하단 버튼: 1행(모두 켜기/모두 끄기/새로고침), 2행(적용/취소) -->
+            <StackPanel Orientation="Vertical">
+                <UniformGrid Columns="3" HorizontalAlignment="Stretch" Margin="0,0,0,6">
+                    <Button Content="모두 켜기" Click="AllOn_Click" Margin="0,0,6,0" />
+                    <Button Content="모두 끄기" Click="AllOff_Click" Margin="0,0,6,0" />
+                    <Button Content="새로고침" Click="Refresh_Click" />
+                </UniformGrid>
+                <UniformGrid Columns="2" HorizontalAlignment="Stretch">
+                    <Button Content="적용" Click="Apply_Click" Margin="0,0,6,0" />
+                    <Button Content="취소/닫기" Click="Cancel_Click" />
+                </UniformGrid>
+            </StackPanel>
+        </StackPanel>
+    </Grid>
+</Window>
